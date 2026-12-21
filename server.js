@@ -41,28 +41,28 @@ app.put('/api/users/:id',auth,adm,W(async(q,s)=>{const b=q.body,id=q.params.id,e
  if(id===q.u.id&&(b.blocked||(b.role&&b.role!=='admin')))return s.status(400).json({error:'Нельзя заблокировать или понизить самого себя'});if(b.role&&!ROLES.includes(b.role))return s.status(400).json({error:'Неверная роль'});
  if(e&&(await Qr('select 1 from users where email=$1 and id<>$2',[e,id])).rows.length)return s.status(409).json({error:'Этот email уже занят'});
  await Qr('update users set name=coalesce($3,name),phone=coalesce($4,phone),email=coalesce($5,email),pos=coalesce($6,pos),role=coalesce($7,role),objs=coalesce($8::jsonb,objs),blocked=coalesce($9,blocked) where id=$1 and cid=$2',[id,q.u.cid,b.name??null,b.phone??null,e,b.pos??null,b.role??null,b.objs===undefined?null:JSON.stringify(b.objs),b.blocked===undefined?null:!!b.blocked]);s.json({ok:1})}));
-app.use('/api',(q,s)=>s.status(404).json({error:'Не найдено'}));
-app.get('/healthz',(q,s)=>s.send('ok'));
-app.use(express.static(path.join(__dirname,'public')));
-(async()=>{await Qr(`create table if not exists companies(id text primary key,name text,inn text,kpp text,ogrn text,addr text,phone text,email text,low int default 5000);
-create table if not exists users(id text primary key,cid text references companies(id),name text,phone text,email text unique,pos text,role text,objs jsonb,blocked boolean default false,pass_hash text);
-// --- Расчёт доставки через ApiShip ---
+// --- ApiShip: статус, расчёт и заказ ---
+app.get('/api/integration/status', auth, (q, s) => {
+  s.json({
+    connected: Boolean(process.env.APISHIP_TOKEN),
+    demo: !process.env.APISHIP_TOKEN
+  });
+});
+
 app.post('/api/delivery/calculate', auth, W(async (q, s) => {
-  const { from, to, weight, length, width, height, orderCost } = q.body;
-
-  if (!from || !to) {
-    return s.status(400).json({ error: 'Укажите адрес отправки (from) и доставки (to)' });
+  if (!process.env.APISHIP_TOKEN) {
+    return s.status(400).json({ error: 'Не задан APISHIP_TOKEN в Render' });
   }
+  const { from, to, weight, places, orderCost } = q.body;
 
-  const body = {
-    from: { city: from.city || 'Москва', address: from.address || from },
-    to: { city: to.city || 'Москва', address: to.address || to },
-    weight: Number(weight) || 1000,
-    length: Number(length) || 10,
-    width: Number(width) || 10,
-    height: Number(height) || 10,
-    orderCost: Number(orderCost) || 1000,
-    providerKeys: ['yandex', 'dostavista'] // запрашиваем сразу оба сервиса
+  const payload = {
+    from: { countryCode: 'RU', city: 'Москва', addressString: String(from || 'Москва') },
+    to:   { countryCode: 'RU', city: 'Москва', addressString: String(to || 'Москва') },
+    weight: Math.max(100, (Number(weight) || 1) * 1000),
+    length: 30, width: 20, height: 20,
+    places: Number(places) || 1,
+    orderCost: Number(orderCost) || 5000,
+    providerKeys: ['yandex', 'dostavista']
   };
 
   const resp = await fetch('https://api.apiship.ru/v1/calculator', {
@@ -71,17 +71,68 @@ app.post('/api/delivery/calculate', auth, W(async (q, s) => {
       'Authorization': 'Bearer ' + process.env.APISHIP_TOKEN,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(payload)
   });
 
-  const data = await resp.json();
+  const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    console.error('ApiShip error:', data);
-    return s.status(500).json({ error: 'Ошибка ApiShip', details: data });
+    console.error('ApiShip calculate error:', data);
+    return s.status(500).json({ error: 'ApiShip: ошибка расчёта', details: data });
   }
 
+  const list = Array.isArray(data) ? data : (data.offers || data.tariffs || []);
+  const offers = {};
+  for (const item of list) {
+    const key = String(item.providerKey || item.provider || '').toLowerCase();
+    const cost = Math.round(Number(item.deliveryCost || item.cost || item.totalCost || 0));
+    if (key.includes('yandex')) offers.ya = { cost, days: item.daysMin || item.days || 1 };
+    if (key.includes('dostavista')) offers.dv = { cost, days: item.daysMin || item.days || 1 };
+  }
+  s.json({ offers, raw: data });
+}));
+
+app.post('/api/delivery/order', auth, W(async (q, s) => {
+  if (!process.env.APISHIP_TOKEN) {
+    return s.status(400).json({ error: 'Не задан APISHIP_TOKEN в Render' });
+  }
+  const { providerKey, from, to, weight, orderCost, clientName, clientPhone } = q.body;
+  const payload = {
+    providerKey: providerKey === 'ya' ? 'yandex' : 'dostavista',
+    clientNumber: 'LS-' + Date.now(),
+    orderCost: Number(orderCost) || 5000,
+    weight: Math.max(100, (Number(weight) || 1) * 1000),
+    length: 30, width: 20, height: 20,
+    from: {
+      countryCode: 'RU', city: 'Москва', addressString: String(from || 'Москва'),
+      contactName: clientName || 'Менеджер', phone: clientPhone || '+79990000000'
+    },
+    to: {
+      countryCode: 'RU', city: 'Москва', addressString: String(to || 'Москва'),
+      contactName: 'Получатель', phone: '+79990000000'
+    }
+  };
+
+  const resp = await fetch('https://api.apiship.ru/v1/orders', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + process.env.APISHIP_TOKEN,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    console.error('ApiShip order error:', data);
+    return s.status(500).json({ error: 'ApiShip: ошибка заказа', details: data });
+  }
   s.json(data);
 }));
+app.use('/api',(q,s)=>s.status(404).json({error:'Не найдено'}));
+app.get('/healthz',(q,s)=>s.send('ok'));
+app.use(express.static(path.join(__dirname,'public')));
+(async()=>{await Qr(`create table if not exists companies(id text primary key,name text,inn text,kpp text,ogrn text,addr text,phone text,email text,low int default 5000);
+create table if not exists users(id text primary key,cid text references companies(id),name text,phone text,email text unique,pos text,role text,objs jsonb,blocked boolean default false,pass_hash text);
 create table if not exists docs(cid text primary key references companies(id),data jsonb not null,version int not null default 1)`);
 app.listen(process.env.PORT || 3000, '0.0.0.0', () => console.log('logiStroy запущен'));
 })().catch(e => {
