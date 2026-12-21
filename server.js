@@ -59,7 +59,6 @@ app.post('/api/delivery/calculate', auth, W(async (q, s) => {
 const rawTo = String(to || '');
 const fullFrom = /москв/i.test(rawFrom) ? rawFrom : ('Москва, ' + rawFrom);
 const fullTo = /москв/i.test(rawTo) ? rawTo : ('Москва, ' + rawTo);
-
 const payload = {
   from: {
     countryCode: 'RU',
@@ -71,15 +70,19 @@ const payload = {
     city: 'Москва',
     addressString: fullTo
   },
-  weight: Math.max(100, (Number(weight) || 1) * 1000),
-  length: 30,
-  width: 20,
-  height: 20,
+  places: [{
+    quantity: 1,
+    weight: Math.max(100, (Number(weight) || 1) * 1000),
+    length: 30,
+    width: 20,
+    height: 20
+  }],
   assessedCost: Number(orderCost) || 5000,
-  pickupTypes: [1],
-  deliveryTypes: [1],
+  pickupTypes: [1],      // 1 — забор курьером
+  deliveryTypes: [1],    // 1 — доставка до подъезда/двери
+  effectiveDate: new Date().toISOString()
 };
-
+console.log('ApiShip payload:', JSON.stringify(payload));
   const resp = await fetch('https://api.apiship.ru/v1/calculator', {
     method: 'POST',
     headers: {
