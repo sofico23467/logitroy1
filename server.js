@@ -128,7 +128,7 @@ for (const item of items) {
 }
 
 s.json({ offers, raw: data });
-
+}));
 
 app.post('/api/delivery/order', auth, W(async (q, s) => {
   if (!process.env.APISHIP_TOKEN) {
