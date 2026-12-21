@@ -75,10 +75,9 @@ const payload = {
   length: 30,
   width: 20,
   height: 20,
-  orderCost: Number(orderCost) || 5000,
+  assessedCost: Number(orderCost) || 5000,
   pickupTypes: [1],
   deliveryTypes: [1],
-  providerKeys: ['yandex', 'dostavista']
 };
 
   const resp = await fetch('https://api.apiship.ru/v1/calculator', {
