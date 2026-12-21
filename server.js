@@ -46,6 +46,42 @@ app.get('/healthz',(q,s)=>s.send('ok'));
 app.use(express.static(path.join(__dirname,'public')));
 (async()=>{await Qr(`create table if not exists companies(id text primary key,name text,inn text,kpp text,ogrn text,addr text,phone text,email text,low int default 5000);
 create table if not exists users(id text primary key,cid text references companies(id),name text,phone text,email text unique,pos text,role text,objs jsonb,blocked boolean default false,pass_hash text);
+// --- Расчёт доставки через ApiShip ---
+app.post('/api/delivery/calculate', auth, W(async (q, s) => {
+  const { from, to, weight, length, width, height, orderCost } = q.body;
+
+  if (!from || !to) {
+    return s.status(400).json({ error: 'Укажите адрес отправки (from) и доставки (to)' });
+  }
+
+  const body = {
+    from: { city: from.city || 'Москва', address: from.address || from },
+    to: { city: to.city || 'Москва', address: to.address || to },
+    weight: Number(weight) || 1000,
+    length: Number(length) || 10,
+    width: Number(width) || 10,
+    height: Number(height) || 10,
+    orderCost: Number(orderCost) || 1000,
+    providerKeys: ['yandex', 'dostavista'] // запрашиваем сразу оба сервиса
+  };
+
+  const resp = await fetch('https://api.apiship.ru/v1/calculator', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + process.env.APISHIP_TOKEN,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(body)
+  });
+
+  const data = await resp.json();
+  if (!resp.ok) {
+    console.error('ApiShip error:', data);
+    return s.status(500).json({ error: 'Ошибка ApiShip', details: data });
+  }
+
+  s.json(data);
+}));
 create table if not exists docs(cid text primary key references companies(id),data jsonb not null,version int not null default 1)`);
 app.listen(process.env.PORT || 3000, '0.0.0.0', () => console.log('logiStroy запущен'));
 })().catch(e => {
