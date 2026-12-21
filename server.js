@@ -55,7 +55,6 @@ app.post('/api/delivery/calculate', auth, W(async (q, s) => {
   }
   const { from, to, weight, places, orderCost } = q.body;
 
- const payload = {
   const rawFrom = String(from || '');
 const rawTo = String(to || '');
 const fullFrom = /москв/i.test(rawFrom) ? rawFrom : ('Москва, ' + rawFrom);
@@ -83,7 +82,6 @@ const payload = {
   pickupTypes: [1],      // 1 — забор курьером с адреса
   deliveryTypes: [1],    // 1 — доставка до двери
   providerKeys: ['yandex', 'dostavista']
-};
 };
 
   const resp = await fetch('https://api.apiship.ru/v1/calculator', {
