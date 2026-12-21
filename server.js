@@ -186,6 +186,14 @@ app.use('/api',(q,s)=>s.status(404).json({error:'Не найдено'}));
 app.get('/healthz',(q,s)=>s.send('ok'));
 app.get('/logo.png', (q, s) => s.sendFile(path.join(__dirname, '7726f1f6-f6d4-4e0c-be1b-2df5bb4d9138.png')));
 app.use(express.static(path.join(__dirname,'public')));
+app.get('/logo-img', (q, s) => {
+  const fs = require('fs');
+  const p1 = path.join(__dirname, '7726f1f6-f6d4-4e0c-be1b-2df5bb4d9138.png');
+  const p2 = path.join(__dirname, 'public', '7726f1f6-f6d4-4e0c-be1b-2df5bb4d9138.png');
+  const p = fs.existsSync(p1) ? p1 : p2;
+  if (!fs.existsSync(p)) return s.status(404).send('logo not found');
+  s.sendFile(p);
+});
 (async()=>{await Qr(`create table if not exists companies(id text primary key,name text,inn text,kpp text,ogrn text,addr text,phone text,email text,low int default 5000);
 create table if not exists users(id text primary key,cid text references companies(id),name text,phone text,email text unique,pos text,role text,objs jsonb,blocked boolean default false,pass_hash text);
 create table if not exists docs(cid text primary key references companies(id),data jsonb not null,version int not null default 1)`);
