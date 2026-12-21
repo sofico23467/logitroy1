@@ -71,16 +71,13 @@ const payload = {
     city: 'Москва',
     addressString: fullTo
   },
-  places: [{
-    quantity: 1,
-    height: 20,
-    length: 30,
-    width: 20,
-    weight: Math.max(100, (Number(weight) || 1) * 1000)
-  }],
-  assessedCost: Number(orderCost) || 5000,
-  pickupTypes: [1],      // 1 — забор курьером с адреса
-  deliveryTypes: [1],    // 1 — доставка до двери
+  weight: Math.max(100, (Number(weight) || 1) * 1000),
+  length: 30,
+  width: 20,
+  height: 20,
+  orderCost: Number(orderCost) || 5000,
+  pickupTypes: [1],
+  deliveryTypes: [1],
   providerKeys: ['yandex', 'dostavista']
 };
 
