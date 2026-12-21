@@ -184,6 +184,7 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
 }));
 app.use('/api',(q,s)=>s.status(404).json({error:'Не найдено'}));
 app.get('/healthz',(q,s)=>s.send('ok'));
+app.get('/logo.png', (q, s) => s.sendFile(path.join(__dirname, '7726f1f6-f6d4-4e0c-be1b-2df5bb4d9138.png')));
 app.use(express.static(path.join(__dirname,'public')));
 (async()=>{await Qr(`create table if not exists companies(id text primary key,name text,inn text,kpp text,ogrn text,addr text,phone text,email text,low int default 5000);
 create table if not exists users(id text primary key,cid text references companies(id),name text,phone text,email text unique,pos text,role text,objs jsonb,blocked boolean default false,pass_hash text);
