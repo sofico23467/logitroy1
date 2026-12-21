@@ -151,7 +151,7 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
   }
   const { providerKey, from, to, weight, orderCost, clientName, clientPhone } = q.body;
   const payload = {
-    providerKey: providerKey === 'ya' ? 'yandex' : 'dostavista',
+    providerKey: providerKey === 'ya' ? 'yataxi' : 'dostavista',
     clientNumber: 'LS-' + Date.now(),
     orderCost: Number(orderCost) || 5000,
     weight: Math.max(100, (Number(weight) || 1) * 1000),
