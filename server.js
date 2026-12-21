@@ -1,4 +1,9 @@
 const express=require('express'),{Pool}=require('pg'),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),crypto=require('crypto'),path=require('path');
+const { Pool } = require('pg');
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
 const SECRET=process.env.JWT_SECRET,PROD=process.env.NODE_ENV==='production';
 if(!SECRET||SECRET.length<16){console.error('Задайте JWT_SECRET (длинная случайная строка)');process.exit(1)}
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==='false'||!PROD?false:{rejectUnauthorized:false}});
