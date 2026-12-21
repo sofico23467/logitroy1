@@ -82,36 +82,53 @@ app.post('/api/delivery/calculate', auth, W(async (q, s) => {
     console.error('ApiShip calculate error:', data);
     return s.status(500).json({ error: 'ApiShip: ошибка расчёта', details: data });
   }
+const offers = {};
 
- const offers = {};
+console.log('ApiShip RAW response:', JSON.stringify(data));
 
-const groups = [
-  ...(data.deliveryToDoor || []),
-  ...(data.deliveryToPoint || [])
-];
-
-for (const group of groups) {
-  const provider = String(group.providerKey || '').toLowerCase();
-  const tariffs = group.tariffs || [];
-
-  for (const tariff of tariffs) {
-    const cost = Math.round(Number(tariff.deliveryCost || 0));
-    const days = tariff.daysMin || tariff.daysMax || 1;
-
-    if (provider.includes('yandex')) {
-      if (!offers.ya || cost < offers.ya.cost) {
-        offers.ya = { cost, days: days + ' дн' };
-      }
-    }
-    if (provider.includes('dostavista')) {
-      if (!offers.dv || cost < offers.dv.cost) {
-        offers.dv = { cost, days: days + ' дн' };
+const items = [];
+if (Array.isArray(data)) {
+  items.push(...data);
+} else if (Array.isArray(data.offers)) {
+  items.push(...data.offers);
+} else if (Array.isArray(data.tariffs)) {
+  items.push(...data.tariffs);
+} else {
+  for (const k of Object.keys(data)) {
+    if (Array.isArray(data[k])) {
+      for (const g of data[k]) {
+        if (Array.isArray(g.tariffs)) {
+          for (const t of g.tariffs) {
+            items.push({ ...t, providerKey: g.providerKey || t.providerKey });
+          }
+        } else {
+          items.push(g);
+        }
       }
     }
   }
 }
-  s.json({ offers, raw: data });
-}));
+
+for (const item of items) {
+  const key = String(item.providerKey || item.provider || item.service || '').toLowerCase();
+  const cost = Math.round(Number(item.deliveryCost ?? item.cost ?? item.totalCost ?? 0));
+  const days = item.daysMin || item.daysMax || item.days || 1;
+  const tariff = item.tariffName || item.name || '';
+
+  if (key.includes('yandex')) {
+    if (!offers.ya || cost < offers.ya.cost) {
+      offers.ya = { cost, days: String(days), tariff: tariff || 'Яндекс Доставка' };
+    }
+  }
+  if (key.includes('dostavista')) {
+    if (!offers.dv || cost < offers.dv.cost) {
+      offers.dv = { cost, days: String(days), tariff: tariff || 'Достависта' };
+    }
+  }
+}
+
+s.json({ offers, raw: data });
+
 
 app.post('/api/delivery/order', auth, W(async (q, s) => {
   if (!process.env.APISHIP_TOKEN) {
