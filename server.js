@@ -83,14 +83,33 @@ app.post('/api/delivery/calculate', auth, W(async (q, s) => {
     return s.status(500).json({ error: 'ApiShip: ошибка расчёта', details: data });
   }
 
-  const list = Array.isArray(data) ? data : (data.offers || data.tariffs || []);
-  const offers = {};
-  for (const item of list) {
-    const key = String(item.providerKey || item.provider || '').toLowerCase();
-    const cost = Math.round(Number(item.deliveryCost || item.cost || item.totalCost || 0));
-    if (key.includes('yandex')) offers.ya = { cost, days: item.daysMin || item.days || 1 };
-    if (key.includes('dostavista')) offers.dv = { cost, days: item.daysMin || item.days || 1 };
+ const offers = {};
+
+const groups = [
+  ...(data.deliveryToDoor || []),
+  ...(data.deliveryToPoint || [])
+];
+
+for (const group of groups) {
+  const provider = String(group.providerKey || '').toLowerCase();
+  const tariffs = group.tariffs || [];
+
+  for (const tariff of tariffs) {
+    const cost = Math.round(Number(tariff.deliveryCost || 0));
+    const days = tariff.daysMin || tariff.daysMax || 1;
+
+    if (provider.includes('yandex')) {
+      if (!offers.ya || cost < offers.ya.cost) {
+        offers.ya = { cost, days: days + ' дн' };
+      }
+    }
+    if (provider.includes('dostavista')) {
+      if (!offers.dv || cost < offers.dv.cost) {
+        offers.dv = { cost, days: days + ' дн' };
+      }
+    }
   }
+}
   s.json({ offers, raw: data });
 }));
 
