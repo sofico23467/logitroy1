@@ -55,15 +55,18 @@ app.post('/api/delivery/calculate', auth, W(async (q, s) => {
   }
   const { from, to, weight, places, orderCost } = q.body;
 
-  const payload = {
-    from: { countryCode: 'RU', city: 'Москва', addressString: String(from || 'Москва') },
-    to:   { countryCode: 'RU', city: 'Москва', addressString: String(to || 'Москва') },
-    weight: Math.max(100, (Number(weight) || 1) * 1000),
-    length: 30, width: 20, height: 20,
-    places: Number(places) || 1,
-    orderCost: Number(orderCost) || 5000,
-    providerKeys: ['yandex', 'dostavista']
-  };
+ const payload = {
+  from: { countryCode: 'RU', city: 'Москва', addressString: String(from || 'Москва') },
+  to:   { countryCode: 'RU', city: 'Москва', addressString: String(to || 'Москва') },
+  places: [{
+    height: 20,
+    length: 30,
+    width: 20,
+    weight: Math.max(100, (Number(weight) || 1) * 1000)
+  }],
+  assessedCost: Number(orderCost) || 5000,
+  providerKeys: ['yandex', 'dostavista']
+};
 
   const resp = await fetch('https://api.apiship.ru/v1/calculator', {
     method: 'POST',
