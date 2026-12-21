@@ -15,6 +15,7 @@ aside{width:250px;background:var(--l);border-right:1px solid var(--b);padding:16
 .nv{all:unset;cursor:pointer;padding:12px;border-radius:10px;font-size:15px}.nv:hover{background:#e4e9f3}.nv.on{background:var(--n);color:#fff;box-shadow:inset 4px 0 0 var(--a)}
 main{flex:1;padding:20px;min-width:0;max-width:1200px}
 .demo{background:#fff6e0;border:1px solid #f0d28a;color:#6b4a00;border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:13px}
+ .demo, .warn { display:none !important; }
 .warn{background:#fdeaea;border:1px solid #efb4ae;color:var(--r);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-weight:600}
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
 .kp div{background:var(--l);border-radius:12px;padding:12px;border-top:3px solid var(--a)}.kp b{display:block;font-size:22px;color:var(--n)}.kp span{font-size:12px;color:var(--m)}
@@ -41,6 +42,9 @@ dl{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;margin:0}dt{color:v
 .err{color:var(--r)}.lg{display:block;width:100%;max-width:190px;mix-blend-mode:multiply}.auth .lg{max-width:280px;margin:0 auto 12px}h1{border-bottom:2px solid var(--a);padding-bottom:6px}.auth h1{border:0}
 @media(max-width:800px){.shell{flex-direction:column}aside{width:auto;height:auto;position:static;flex-direction:row;flex-wrap:wrap}aside .co,aside .m{width:100%}aside .lg{max-width:130px}main{padding:14px}dl{grid-template-columns:1fr}}
 @media print{aside,.demo,.noprint,#ts{display:none}}
+</style>
+<style>
+.demo, .warn { display: none !important; }
 </style>
 </head>
 <body>
@@ -143,7 +147,68 @@ async function setLow(e){try{await api('PUT','company',{low:+fv(e.target).low||0
 async function blk(id){const u=S.users.find(x=>x.id===id);try{await api('PUT','users/'+id,{blocked:!u.blocked});await refresh()}catch(x){toast(x.message)}}
 function empForm(id){const u=id?S.users.find(x=>x.id===id):{role:'emp',objs:[]};modal(`<h2 style="margin-top:0">${id?'Сотрудник':'Новый сотрудник'}</h2><form onsubmit="return saveEmp(event,'${id||''}')">${inp('name','ФИО',u.name,'text',1)}<div class="f2">${inp('phone','Телефон',u.phone,'tel',1)}${inp('email','Email',u.email,'email',1)}${inp('pos','Должность',u.pos)}<label>Роль<select name="role">${Object.entries(RL).map(([k,v])=>`<option value="${k}" ${u.role===k?'selected':''}>${v}</option>`).join('')}</select></label></div><label>Доступные объекты</label>${S.objects.filter(o=>o.cid===me.cid).map(o=>`<label style="flex-direction:row;gap:8px"><input type="checkbox" name="o_${o.id}" ${u.objs==='all'||(u.objs||[]).includes(o.id)?'checked':''}>${esc(o.name)}</label>`).join('')}${id?'':inp('pass','Временный пароль (не короче 6 символов)','','text',1)}<div class="row"><button class="bt">Сохранить</button><button type="button" class="bt s" onclick="closeM()">Отмена</button></div></form>`)}
 async function saveEmp(e,id){e.preventDefault();const v=fv(e.target),objs=S.objects.filter(o=>o.cid===me.cid&&v['o_'+o.id]).map(o=>o.id),d={name:v.name,phone:v.phone,email:v.email,pos:v.pos,role:v.role,objs:v.role!=='emp'?'all':objs};try{if(id)await api('PUT','users/'+id,d);else await api('POST','users',{...d,pass:v.pass});closeM();await refresh();toast('Сотрудник сохранён')}catch(x){toast(x.message)}return false}
-/* ---------- init ---------- */
+/* -------- Реальная интеграция ApiShip -------- */
+async function calcO(e){
+  if(e && e.preventDefault) e.preventDefault();
+  const D=snap();
+  X.draft=D;
+  toast('Считаем стоимость через ApiShip...');
+  try{
+    const res=await api('POST','delivery/calculate',{
+      from:D.from,
+      to:D.to,
+      weight:D.weight||1,
+      places:D.places||1,
+      orderCost:5000
+    });
+    const o=res.offers||{};
+    if(!o.ya && !o.dv){
+      toast('ApiShip не вернул цены — проверьте склад в ApiShip');
+    }
+    X.offers={
+      ya: o.ya ? {cost:o.ya.cost, d:(o.ya.days?o.ya.days+' дн':'1-2 дн')} : {cost:0, d:'нет данных'},
+      dv: o.dv ? {cost:o.dv.cost, d:(o.dv.days?o.dv.days+' дн':'Сегодня')} : {cost:0, d:'нет данных'}
+    };
+    render();
+  }catch(err){
+    console.error(err);
+    toast(err.message||'Ошибка расчёта ApiShip');
+  }
+}
+
+async function orderVia(s){
+  if(JSON.stringify(snap())!==JSON.stringify(X.draft))
+    return toast('Данные изменились — нажмите «Рассчитать стоимость» ещё раз');
+  const D=X.draft;
+  const n=(s==='ya'?'ЯД':'ДВ')+'-'+Math.floor(1000+Math.random()*9000);
+  modal(`<h2 style="margin-top:0">Отправляем заказ в ${SV[s]}...</h2><p class="m">Ждём ответ ApiShip...</p>`);
+  try{
+    const res=await api('POST','delivery/order',{
+      providerKey:s==='ya'?'yandex':'dostavista',
+      from:D.from,
+      to:D.to,
+      weight:D.weight||1,
+      orderCost:(X.offers && X.offers[s] && X.offers[s].cost) || 5000,
+      clientName:me.name,
+      clientPhone:me.phone
+    });
+    const d={
+      id:uid(), cid:me.cid, num:res.number||res.clientNumber||n,
+      date:new Date().toISOString(), ...D, svc:s,
+      cost:(X.offers && X.offers[s] && X.offers[s].cost) || 0,
+      pay:'wait', status:'Ожидает подтверждения'
+    };
+    S.deliveries.push(d);
+    charge(d);
+    save();
+    render();
+    modal(`<h2 style="margin-top:0">✅ Заказ ${esc(d.num)} создан</h2><p>Служба: ${SV[s]}. Стоимость: ${rub(d.cost)}</p>`);
+  }catch(err){
+    console.error(err);
+    modal(`<h2 style="margin-top:0">Ошибка заказа</h2><p class="err">${esc(err.message||'ApiShip не принял заказ')}</p>`);
+  }
+}
+ /* ---------- init ---------- */
 (async()=>{try{load(await api('GET','me'))}catch(e){me=null}render();setInterval(()=>{if(me&&!st&&V!=='order'&&Q('md').style.display!=='flex'&&!document.activeElement.matches('input,select,textarea'))refresh()},30000)})();
 </script>
 </body>
