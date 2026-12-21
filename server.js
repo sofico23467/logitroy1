@@ -68,7 +68,7 @@ app.post('/api/delivery/calculate', auth, W(async (q, s) => {
   const resp = await fetch('https://api.apiship.ru/v1/calculator', {
     method: 'POST',
     headers: {
-      'Authorization': 'Bearer ' + process.env.APISHIP_TOKEN,
+      'Authorization': process.env.APISHIP_TOKEN,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload)
@@ -115,7 +115,7 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
   const resp = await fetch('https://api.apiship.ru/v1/orders', {
     method: 'POST',
     headers: {
-      'Authorization': 'Bearer ' + process.env.APISHIP_TOKEN,
+      'Authorization': process.env.APISHIP_TOKEN,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload)
