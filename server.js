@@ -127,7 +127,7 @@ if (Array.isArray(data)) {
 for (const item of items) {
   const key = String(item.providerKey || item.provider || item.service || '').toLowerCase();
   const cost = Math.round(Number(item.deliveryCost ?? item.cost ?? item.totalCost ?? 0));
-  const days = item.daysMin || item.daysMax || item.days || 1;
+ const days = item.daysMin ?? item.daysMax ?? item.days ?? 1;
   const tariff = item.tariffName || item.name || '';
 
   if (key.includes('yandex') || key.includes('yataxi')) {
