@@ -152,9 +152,10 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
   if (!process.env.APISHIP_TOKEN) {
     return s.status(400).json({ error: 'Не задан APISHIP_TOKEN в Render' });
   }
-  const { providerKey, from, to, weight, orderCost, clientName, clientPhone } = q.body;
+  const { providerKey, from, to, weight, orderCost, clientName, clientPhone, tariffId } = q.body;
   const payload = {
     providerKey: providerKey === 'ya' ? 'yataxi' : 'dostavista',
+tariffId: tariffId || undefined,
     clientNumber: 'LS-' + Date.now(),
     orderCost: Number(orderCost) || 5000,
     weight: Math.max(100, (Number(weight) || 1) * 1000),
