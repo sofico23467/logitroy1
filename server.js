@@ -152,11 +152,11 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
   if (!process.env.APISHIP_TOKEN) {
     return s.status(400).json({ error: 'Не задан APISHIP_TOKEN в Render' });
   }
-  const { providerKey, from, to, weight, orderCost, clientName, clientPhone, tariffId } = q.body;
+  const { providerKey, from, to, weight, orderCost, clientName, clientPhone, tariffId, clientNumber } = q.body;
   const payload = {
     providerKey: providerKey === 'ya' ? 'yataxi' : 'dostavista',
 tariffId: tariffId || undefined,
-    clientNumber: 'LS-' + Date.now(),
+    clientNumber: clientNumber || ('LS-' + Date.now()),
     orderCost: Number(orderCost) || 5000,
     weight: Math.max(100, (Number(weight) || 1) * 1000),
     length: 30, width: 20, height: 20,
@@ -240,6 +240,59 @@ app.get('/api/geocode', auth, W(async (q, s) => {
   } catch (e) {
     console.error('Geocode error:', e.message);
     s.status(500).json({ ok: false, error: 'Ошибка геокодера' });
+  }
+}));
+app.post('/api/webhook/apiship', W(async (q, s) => {
+  try {
+    const b = q.body || {};
+    console.log('ApiShip webhook:', JSON.stringify(b));
+    const orderId = b.orderId || b.id || (b.order && b.order.id) || null;
+    const clientNumber = b.clientNumber || (b.order && b.order.clientNumber) || null;
+    const number = b.number || null;
+    const st = b.status || {};
+    const statusKey = String(st.key || b.statusKey || b.status_key || st.code || '').toLowerCase();
+    const statusName = String(st.name || st.title || b.statusName || st.description || '').toLowerCase();
+
+    let mapped = null;
+    if (statusKey.includes('deliver') || statusKey.includes('complete') || statusName.includes('доставлен')) mapped = 'Доставлена';
+    else if (statusKey.includes('cancel') || statusName.includes('отмен')) mapped = 'Отменена';
+    else if (statusKey.includes('picked') || statusName.includes('забрал')) mapped = 'Курьер забрал груз';
+    else if (statusKey.includes('courier') || statusName.includes('курьер')) mapped = 'Курьер назначен';
+    else if (statusKey.includes('transit') || statusKey.includes('delivering') || statusName.includes('пути')) mapped = 'В пути';
+    else mapped = 'Ожидает подтверждения';
+
+    if (!orderId && !clientNumber && !number) {
+      return s.json({ ok: true, note: 'нет полей для сопоставления' });
+    }
+
+    const r = await Qr('select cid,version,data from docs');
+    let updated = 0;
+    for (const row of r.rows) {
+      const data = row.data || {};
+      const list = data.deliveries || [];
+      let changed = false;
+      for (const d of list) {
+        const match =
+          (orderId && d.apiOrderId === orderId) ||
+          (clientNumber && d.num === clientNumber) ||
+          (number && d.num === number);
+        if (match) {
+          d.status = mapped;
+          d.apiStatus = statusKey || statusName;
+          changed = true;
+          updated++;
+        }
+      }
+      if (changed) {
+        await Qr('update docs set data=$2,version=version+1 where cid=$1 and version=$3',
+          [row.cid, JSON.stringify(data), row.version]);
+      }
+    }
+    console.log('ApiShip webhook updated:', updated, '→', mapped);
+    s.json({ ok: true, updated, status: mapped });
+  } catch (e) {
+    console.error('webhook error:', e);
+    s.status(500).json({ error: 'webhook error' });
   }
 }));
 app.use('/api',(q,s)=>s.status(404).json({error:'Не найдено'}));
