@@ -280,10 +280,17 @@ async function calcO(e){
   try{
     const res=await api('POST','delivery/calculate',{from:D.from,to:D.to,weight:D.weight||1,places:D.places||1,orderCost:5000});
     const o=res.offers||{};
+
     const yaRaw=Array.isArray(o.ya)?o.ya:(o.ya?[o.ya]:[]);
-const yaAllowed=n=>{const s=String(n||'').toLowerCase();return s.includes('экспресс грузовой')||(s.includes('за 2 часа')&&s.includes('подъезд'))||(s.includes('экспресс доставка')&&s.includes('подъезд'))};
-const ya=yaRaw.filter(t=>yaAllowed(t.name));
-   if(!ya.length)toast('ApiShip не вернул нужные тарифы Яндекса');
+    const yaAllowed=n=>{
+      const s=String(n||'').toLowerCase();
+      return s.includes('экспресс грузовой')
+        || (s.includes('за 2 часа') && s.includes('подъезд'))
+        || (s.includes('экспресс доставка') && s.includes('подъезд'));
+    };
+    const ya=yaRaw.filter(t=>yaAllowed(t.name));
+
+    if(!ya.length)toast('ApiShip не вернул нужные тарифы Яндекса');
     X.offers={ ya: ya, dv: [] };
     X.chosenTariff = null;
     render();
