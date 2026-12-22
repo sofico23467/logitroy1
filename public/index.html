@@ -256,8 +256,8 @@ return`<h1>Депозиты</h1>${warn()}<div class="grid">${dc('ya')}</div>`},
 team(){const c=co();return`<h1>Сотрудники и настройки</h1><div class="card"><h2 style="margin-top:0">Организация</h2><dl>${[['Название',c.name],['ИНН / КПП',c.inn+(c.kpp?' / '+c.kpp:'')],['ОГРН',c.ogrn],['Адрес',c.addr],['Телефон',c.phone],['Email',c.email]].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><form class="row" onsubmit="setLow(event);return false"><label style="margin:0">Предупреждать о низком балансе депозита, ниже (₽)<input name="low" type="number" min="0" value="${c.low}"></label><button class="bt s">Сохранить</button></form></div><div class="hd"><h2>Сотрудники</h2><button class="bt" onclick="empForm()">＋ Добавить сотрудника</button></div><div class="tw"><table><tr><th>ФИО</th><th>Должность</th><th>Роль</th><th>Телефон</th><th>Объекты</th><th>Статус</th><th></th></tr>${team().map(u=>`<tr><td>${esc(u.name)}<br><small class="m">${esc(u.email)}</small></td><td>${esc(u.pos)}</td><td>${RL[u.role]}</td><td>${esc(u.phone)}</td><td>${u.objs==='all'?'Все':u.objs.map(objName).map(esc).join(', ')||'—'}</td><td><span class="pill ${u.blocked?'r':'g'}">${u.blocked?'Заблокирован':'Активен'}</span></td><td><button class="bt s" onclick="empForm('${u.id}')">Изменить</button> ${u.id!==me.id?`<button class="bt s" onclick="blk('${u.id}')">${u.blocked?'Разблокировать':'Блокировать'}</button>`:''}</td></tr>`).join('')}</table></div><div class="card"><h2 style="margin-top:0">Интеграции со службами доставки</h2><p>Сейчас: <span class="pill g">подключено</span>. <b>Достависта</b> — расчёт стоимости и создание заказов идут через ApiShip.</p><p class="m">API-токен ApiShip хранится только на сервере Render (в переменных окружения), в браузер и в код страницы не передаётся. Статусы заказов и чеки сверяются по данным службы.</p></div>`},
 order(){const os=myObj();if(!os.length)return'<h1>Новая доставка</h1><p>Нет доступных объектов. Попросите администратора добавить объект.</p>';
 const o0=S.objects.find(x=>x.id===((X.draft&&X.draft.oid)||X.oid))||os[0],f0=S.objects.find(x=>x.id===((X.draft&&X.draft.foid)||(X.pre&&X.pre.foid)))||os[0],D={oid:o0.id,to:o0.addr,cr:o0.recv+', '+o0.phone,foid:f0.id,from:f0.addr,cs:(f0.recv||'')+(f0.phone?', '+f0.phone:''),places:1,...X.pre,...X.draft},O=X.offers,tx=(n,l,r)=>`<label>${l}<input name="${n}" value="${esc(D[n])}" ${r?'required':''}></label>`;if(!D.from){D.from=f0.addr;D.cs=(f0.recv||'')+(f0.phone?', '+f0.phone:'')}
- const of=s=>{const f=O&&O[s];if(!f)return'';const tar=f.tariff||'—';const eta=f.time||'—';return`<div class="card"><h3>${SV[s]||s}</h3><div class="big">${rub(f.cost)}</div><p>Тариф: ${esc(tar)}<br>Время: ${esc(eta)}</p><button class="bt" onclick="orderVia('${s}')">Заказать через ${SV[s]||s}</button></div>`};
- return`<button class="ln" onclick="go('del')">← К доставкам</button><h1>Новая доставка</h1><form id="of" onsubmit="calcO(event);return false"><label>Строительный объект<select name="oid" onchange="chObj(this.value)">${os.map(o=>`<option value="${o.id}" ${o.id===D.oid?'selected':''}>${esc(o.name)}</option>`).join('')}</select></label><div class="f2"><label>Адрес отправления<select name="foid" onchange="chFromObj(this.value)">${os.map(o=>`<option value="${o.id}" ${o.id===D.foid?'selected':''}>${esc(o.name)} — ${esc(o.addr)}</option>`).join('')}</select><input type="hidden" name="from" value="${esc(D.from)}"></label>${tx('to','Адрес назначения',1)}${tx('cs','Контакт отправителя')}${tx('cr','Контакт получателя')}${tx('weight','Вес груза, кг',1)}${tx('dims','Габариты груза')}${tx('places','Количество мест')}<label>Желаемая дата и время<input type="datetime-local" name="when" value="${esc(D.when||'')}"></label></div>${tx('what','Что необходимо доставить',1)}${tx('note','Комментарий курьеру')}<button class="bt big">Рассчитать стоимость</button></form>${O?`<h2>Сравнение служб <span class="pill w">расчёт Достависта через ApiShip</span></h2><div class="grid">${of('ya')}</div><p class="m"><small>Заказ считается оформленным только после подтверждения службы.</small></p>`:''}`}
+ const ofYa=()=>{const list=(O&&O.ya)||[];if(!list.length)return'';return `<div class="card"><h3>Яндекс Доставка</h3>${list.map((t,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--b);padding:8px 0"><div><b>${esc(t.name)}</b><br><small class="m">${t.days} дн.</small></div><div style="text-align:right"><b>${rub(t.cost)}</b><br><button class="bt s" onclick="orderViaYa(${i})">Заказать</button></div></div>`).join('')}</div>`};
+ return`<button class="ln" onclick="go('del')">← К доставкам</button><h1>Новая доставка</h1><form id="of" onsubmit="calcO(event);return false"><label>Строительный объект<select name="oid" onchange="chObj(this.value)">${os.map(o=>`<option value="${o.id}" ${o.id===D.oid?'selected':''}>${esc(o.name)}</option>`).join('')}</select></label><div class="f2"><label>Адрес отправления<select name="foid" onchange="chFromObj(this.value)">${os.map(o=>`<option value="${o.id}" ${o.id===D.foid?'selected':''}>${esc(o.name)} — ${esc(o.addr)}</option>`).join('')}</select><input type="hidden" name="from" value="${esc(D.from)}"></label>${tx('to','Адрес назначения',1)}${tx('cs','Контакт отправителя')}${tx('cr','Контакт получателя')}${tx('weight','Вес груза, кг',1)}${tx('dims','Габариты груза')}${tx('places','Количество мест')}<label>Желаемая дата и время<input type="datetime-local" name="when" value="${esc(D.when||'')}"></label></div>${tx('what','Что необходимо доставить',1)}${tx('note','Комментарий курьеру')}<button class="bt big">Рассчитать стоимость</button></form>${O?`<h2>Сравнение служб <span class="pill w">расчёт Яндекс Доставка (Go) через ApiShip — выберите тариф</span></h2><div>${ofYa()}</div><p class="m"><small>Заказ считается оформленным только после подтверждения службы.</small></p>`:''}`}
 };
 
 /* ---------- objects ---------- */
@@ -271,6 +271,8 @@ function saveObj(e,id){e.preventDefault();const v=fv(e.target),objId=id||uid(),o
 const snap=()=>fv(Q('of'));
 function chObj(id){const o=S.objects.find(x=>x.id===id);X.draft={...snap(),oid:id,to:o.addr,cr:o.recv+', '+o.phone};X.offers=null;render()}
 function chFromObj(id){const o=S.objects.find(x=>x.id===id);if(!o)return;X.draft={...snap(),foid:id,from:o.addr,cs:(o.recv||'')+(o.phone?', '+o.phone:'')};X.offers=null;render()}
+
+ 
 async function calcO(e){
   if(e&&e.preventDefault)e.preventDefault();
   const D=snap();X.draft=D;
@@ -278,17 +280,24 @@ async function calcO(e){
   try{
     const res=await api('POST','delivery/calculate',{from:D.from,to:D.to,weight:D.weight||1,places:D.places||1,orderCost:5000});
     const o=res.offers||{};
-    const ya=o.ya||o.yandex;
-    if(!ya)toast('ApiShip не вернул тарифы Яндекса');
-    const days=(ya&&ya.days!==undefined)?ya.days:'1-2';
-    const tariff=(ya&&ya.tariff)?ya.tariff:'Яндекс Доставка';
-    X.offers={
-      ya: ya
-        ? {cost:ya.cost,tariff,name:tariff,t:tariff,time:days+' дн',d:days+' дн',days}
-        : {cost:0,tariff:'нет данных',name:'нет данных',t:'нет данных',time:'—',d:'—',days:0}
-    };
+    const ya=Array.isArray(o.ya)?o.ya:(o.ya?[o.ya]:[]);
+    if(!ya.length)toast('ApiShip не вернул тарифы Яндекса');
+    X.offers={ ya: ya, dv: [] };
+    X.chosenTariff = null;
     render();
-  }catch(err){console.error(err);toast(err.message||'Ошибка расчёта ApiShip');}
+  }catch(err){
+    console.error(err);
+    toast(err.message||'Ошибка расчёта ApiShip');
+  }
+}
+
+async function orderViaYa(i){
+  const list=(X.offers&&X.offers.ya)||[];
+  const t=list[i];
+  if(!t)return toast('Тариф не выбран');
+  X.draft=X.draft||{};
+  X.chosenTariff=t;
+  await orderVia('ya');
 }
 
 async function orderVia(s){
@@ -301,11 +310,12 @@ async function orderVia(s){
       from:D.from,
       to:D.to,
       weight:D.weight||1,
-      orderCost:(X.offers&&X.offers[s]&&X.offers[s].cost)||5000,
+     orderCost:(s==='ya'&&X.chosenTariff?X.chosenTariff.cost:(X.offers&&X.offers[s]&&X.offers[s].cost))||5000,
+tariffId:(s==='ya'&&X.chosenTariff)?X.chosenTariff.tariffId:undefined,
       clientName:me.name,
       clientPhone:me.phone
     });
-    const d={id:uid(),cid:me.cid,num:res.number||res.clientNumber||n,date:new Date().toISOString(),...D,svc:s,cost:(X.offers&&X.offers[s]&&X.offers[s].cost)||0,uid:me.id,status:'Ожидает подтверждения',pay:'wait',receipt:null};
+    const d={id:uid(),cid:me.cid,num:res.number||res.clientNumber||n,date:new Date().toISOString(),...D,svc:s,cost:(s==='ya'&&X.chosenTariff?X.chosenTariff.cost:(X.offers&&X.offers[s]&&X.offers[s].cost))||0,uid:me.id,status:'Ожидает подтверждения',pay:'wait',receipt:null};
     S.deliveries.push(d);
     charge(d);
     save();
