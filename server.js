@@ -28,9 +28,9 @@ app.post('/api/login',W(async(q,s)=>{if(limited(q))return s.status(429).json({er
  if(!u||!(await bcrypt.compare(String(q.body.pass||''),u.pass_hash)))return s.status(401).json({error:'Неверный email или пароль'});if(u.blocked)return s.status(403).json({error:'Доступ заблокирован администратором'});setTok(s,u);s.json(await state(u))}));
 app.post('/api/logout',(q,s)=>{s.setHeader('Set-Cookie','t=; HttpOnly; Path=/; Max-Age=0');s.json({ok:1})});
 app.get('/api/me',auth,W(async(q,s)=>s.json(await state(q.u))));
-app.put('/api/data',auth,W(async(q,s)=>{const{objects,deliveries,dep,v}=q.body,u=q.u;if(!Array.isArray(objects)||!Array.isArray(deliveries)||!dep||!dep.ya||!dep.dv)return s.status(400).json({error:'Неверные данные'});
+app.put('/api/data',auth,W(async(q,s)=>{const{objects,deliveries,dep,v,contacts}=q.body,u=q.u;if(!Array.isArray(objects)||!Array.isArray(deliveries)||!dep||!dep.ya||!dep.dv)return s.status(400).json({error:'Неверные данные'});
  const cur=(await Qr('select data from docs where cid=$1',[u.cid])).rows[0].data;if(u.role!=='admin'&&canon(objects)!==canon(cur.objects))return s.status(403).json({error:'Объекты может менять только администратор'});
- const data={objects:objects.map(o=>({...o,cid:u.cid})),deliveries:deliveries.map(d=>({...d,cid:u.cid})),dep};
+const data={objects:objects.map(o=>({...o,cid:u.cid})),deliveries:deliveries.map(d=>({...d,cid:u.cid})),dep,contacts:Array.isArray(contacts)?contacts.slice(0,500):[]};
  const r=await Qr('update docs set data=$2,version=version+1 where cid=$1 and version=$3 returning version',[u.cid,JSON.stringify(data),v]);
  if(!r.rows.length)return s.status(409).json({error:'Данные изменил другой пользователь. Страница обновлена.'});s.json({v:r.rows[0].version})}));
 app.put('/api/company',auth,adm,W(async(q,s)=>{const l=Math.max(0,parseInt(q.body.low,10)||0);await Qr('update companies set low=$2 where id=$1',[q.u.cid,l]);s.json({ok:1})}));
