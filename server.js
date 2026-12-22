@@ -124,25 +124,28 @@ if (Array.isArray(data)) {
   }
 }
 
+const yaTariffs = [];
+const dvTariffs = [];
+
 for (const item of items) {
   const key = String(item.providerKey || item.provider || item.service || '').toLowerCase();
   const cost = Math.round(Number(item.deliveryCost ?? item.cost ?? item.totalCost ?? 0));
- const days = item.daysMin ?? item.daysMax ?? item.days ?? 1;
-  const tariff = item.tariffName || item.name || '';
+  const days = item.daysMin ?? item.daysMax ?? item.days ?? 1;
+  const name = item.tariffName || item.name || '';
+  const tariffId = item.tariffId ?? item.tariff_id ?? null;
 
   if (key.includes('yandex') || key.includes('yataxi')) {
-    if (!offers.ya || cost < offers.ya.cost) {
-      offers.ya = { cost, days: String(days), tariff: tariff || 'Яндекс Доставка' };
-    }
+    yaTariffs.push({ tariffId, name: name || 'Яндекс Доставка', cost, days: Number(days) });
   }
   if (key.includes('dostavista')) {
-    if (!offers.dv || cost < offers.dv.cost) {
-      offers.dv = { cost, days: String(days), tariff: tariff || 'Достависта' };
-    }
+    dvTariffs.push({ tariffId, name: name || 'Достависта', cost, days: Number(days) });
   }
 }
 
-s.json({ offers, raw: data });
+yaTariffs.sort((a, b) => a.cost - b.cost);
+dvTariffs.sort((a, b) => a.cost - b.cost);
+
+s.json({ offers: { ya: yaTariffs, dv: dvTariffs }, raw: data });
 }));
 
 app.post('/api/delivery/order', auth, W(async (q, s) => {
