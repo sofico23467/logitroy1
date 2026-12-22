@@ -44,6 +44,9 @@ dl{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;margin:0}dt{color:v
 </head>
 <body>
 <div id="app"></div><div id="md" onclick="if(event.target===this)closeM()"><div id="mc"></div></div><div id="ts"></div>
+ <script>
+window.onerror=function(m,u,l,c,e){setTimeout(function(){var a=document.getElementById('app');if(a&&!a.innerHTML)a.innerHTML='<div style="padding:20px;color:#c00;font-family:monospace;white-space:pre-wrap"><b>Ошибка JS:</b> '+m+'<br>Строка: '+l+', колонка: '+c+'<br>'+(e&&e.stack?e.stack:'')+'</div>'},100)};
+</script>
 <script>
 const LOGO='/logo-img';
 const ST=['Создана','Ожидает подтверждения','Курьер назначен','Курьер забрал груз','В пути','Доставлена','Отменена'];
