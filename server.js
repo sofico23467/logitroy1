@@ -211,6 +211,33 @@ app.get('/api/delivery/balances', auth, W(async (q, s) => {
   }
   s.json({ balances, raw, providers: providersRaw, error: err });
 }));
+app.get('/api/geocode', auth, W(async (q, s) => {
+  const addr = String(q.query.q || '').trim();
+  if (!addr) return s.json({ ok: false, error: 'Пустой адрес' });
+  try {
+    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ru&q=' + encodeURIComponent(addr);
+    const r = await fetch(url, {
+      headers: {
+        'User-Agent': 'logiStroy/1.0 (contact: art-midi@yandex.ru)',
+        'Accept-Language': 'ru'
+      }
+    });
+    const data = await r.json().catch(() => []);
+    if (!Array.isArray(data) || !data.length) {
+      return s.json({ ok: false, error: 'Адрес не найден на карте' });
+    }
+    const it = data[0];
+    s.json({
+      ok: true,
+      lat: Number(it.lat),
+      lon: Number(it.lon),
+      display: it.display_name || addr
+    });
+  } catch (e) {
+    console.error('Geocode error:', e.message);
+    s.status(500).json({ ok: false, error: 'Ошибка геокодера' });
+  }
+}));
 app.use('/api',(q,s)=>s.status(404).json({error:'Не найдено'}));
 app.get('/healthz',(q,s)=>s.send('ok'));
 app.get('/logo.png', (q, s) => s.sendFile(path.join(__dirname, '7726f1f6-f6d4-4e0c-be1b-2df5bb4d9138.png')));
