@@ -60,6 +60,141 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const rub=n=>new Intl.NumberFormat('ru-RU').format(Math.round(n||0))+' ₽';
 const dt=s=>s?new Date(s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 const fv=f=>Object.fromEntries(new FormData(f)),can=v=>P[me.role].includes(v);
+ function normPh(p){return String(p||'').replace(/\D/g,'')}
+function currentObjInfo(){
+  const f=document.getElementById('of');
+  const oid=(f&&f.oid&&f.oid.value)||X.oid||'';
+  const ob=S.objects.find(o=>o.id===oid);
+  return {oid, objectName:ob?ob.name:'', addr:ob?ob.addr:''};
+}
+function addContact(c){
+  if(!c)return;
+  const name=String(c.name||'').trim(), phone=String(c.phone||'').trim(), pos=String(c.pos||'').trim(), oid=c.oid||'', objectName=c.objectName||'', type=c.type||'other', uid=c.uid||'';
+  if(!name&&!phone)return;
+  S.contacts=S.contacts||[];
+  const np=normPh(phone);
+  let item=S.contacts.find(x=>
+    (type==='emp'&&uid&&x.uid===uid) ||
+    (type==='other'&&name&&oid&&String(x.name||'').toLowerCase()===name.toLowerCase()&&x.oid===oid) ||
+    (np&&normPh(x.phone)&&normPh(x.phone)===np&&(!oid||!x.oid||x.oid===oid))
+  );
+  if(item){
+    if(name)item.name=name;
+    if(phone)item.phone=phone;
+    if(pos)item.pos=pos;
+    if(oid)item.oid=oid;
+    if(objectName)item.objectName=objectName;
+    item.type=type; item.uid=uid;
+  }else{
+    S.contacts.push({name,phone,pos,oid,objectName,type,uid});
+  }
+}
+function contactListFor(mode, oid){
+  const map=new Map();
+  const add=(c)=>{
+    if(!c||(!c.name&&!c.phone))return;
+    const k=(c.type==='emp'&&c.uid?'u:'+c.uid:'')+(normPh(c.phone)?'p:'+normPh(c.phone):'n:'+String(c.name||'').toLowerCase())+'|'+(c.oid||'');
+    if(!map.has(k))map.set(k,c);
+  };
+  (S.users||[]).forEach(u=>{
+    if(mode==='other')return;
+    add({name:u.name,phone:u.phone,pos:u.pos,uid:u.id,type:'emp'});
+  });
+  (S.contacts||[]).forEach(c=>{
+    if(c.type==='emp'&&c.uid&&mode==='emp')return;
+    if(mode==='other'){
+      if(c.type==='emp')return;
+      if(!oid||c.oid===oid||!c.oid)add({...c,type:'other'});
+    }else{
+      add({...c,type:c.type||'other'});
+    }
+  });
+  let arr=[...map.values()];
+  arr.sort((a,b)=>{
+    const ao=(a.oid&&a.oid===oid)?0:1, bo=(b.oid&&b.oid===oid)?0:1;
+    if(ao!==bo)return ao-bo;
+    const ae=(a.type==='emp')?0:1, be=(b.type==='emp')?0:1;
+    if(ae!==be)return ae-be;
+    return String(a.name||'').localeCompare(String(b.name||''),'ru');
+  });
+  return arr;
+}
+function contactSuggest(val, boxId, targetId, mode){
+  const box=document.getElementById(boxId); if(!box)return;
+  const q=String(val||'').trim().toLowerCase();
+  if(!q){box.style.display='none';return;}
+  const qd=normPh(q), objInfo=currentObjInfo();
+  let list=contactListFor(mode, objInfo.oid).filter(c=>{
+    const n=String(c.name||'').toLowerCase(), p=normPh(c.phone), pos=String(c.pos||'').toLowerCase();
+    return n.includes(q)||pos.includes(q)||(qd&&p.includes(qd));
+  }).slice(0,12);
+  window._acCache=list;
+  if(!list.length){box.style.display='none';return;}
+  box.innerHTML=list.map((c,i)=>`<div class="ac-item" onmousedown="event.preventDefault();pickContact('${boxId}','${targetId}',${i},'${mode}')"><div><b>${esc(c.name)}</b>${c.pos?` <small class="m">(${esc(c.pos)})</small>`:''} ${c.type==='emp'?'<span class="pill g">сотрудник</span>':(c.oid?'<span class="pill">объект</span>':'')}</div><span class="m">${esc(c.phone||'')}</span></div>`).join('');
+  box.style.display='block';
+}
+function pickContact(boxId, targetId, idx, mode){
+  const c=(window._acCache||[])[idx], box=document.getElementById(boxId);
+  if(!c||!box)return;
+  const wrap=box.parentNode, inp=wrap?wrap.querySelector('input'):null;
+  if(mode==='full'){
+    if(inp)inp.value=c.name+(c.pos?' ('+c.pos+')':'')+(c.phone?', '+c.phone:'');
+  }else{
+    if(inp)inp.value=c.name;
+    if(targetId){const ph=document.getElementById(targetId); if(ph&&c.phone)ph.value=c.phone;}
+    const posMap={acObjRecv:'objRecvPos',acObjAlt:'objAltPos'};
+    const posId=posMap[boxId];
+    if(posId){const pi=document.getElementById(posId); if(pi&&c.pos)pi.value=c.pos;}
+    if(boxId==='acObjRecv'){
+      const rt=document.getElementById('objRecvType');
+      if(rt)rt.value=(c.type==='emp')?'emp':'other';
+      const ui=document.getElementById('objRecvUid');
+      if(ui)ui.value=(c.type==='emp'&&c.uid)?c.uid:'';
+    }
+    if(boxId==='acObjAlt'){
+      const ui=document.getElementById('objAltUid');
+      if(ui)ui.value=(c.type==='emp'&&c.uid)?c.uid:'';
+    }
+  }
+  box.style.display='none';
+  const objInfo=currentObjInfo();
+  addContact({name:c.name,phone:c.phone,pos:c.pos,oid:c.type==='emp'?'':objInfo.oid,objectName:objInfo.objectName,type:c.type||'other',uid:c.uid||''});
+  save();
+}
+function onContactChange(val, phoneId, posId, uidId){
+  const q=String(val||'').trim().toLowerCase(); if(!q)return;
+  const c=(S.users||[]).find(x=>String(x.name||'').toLowerCase()===q||normPh(x.phone)===normPh(val));
+  if(c){
+    if(phoneId){const el=document.getElementById(phoneId); if(el&&!el.value)el.value=c.phone;}
+    if(posId){const el=document.getElementById(posId); if(el&&!el.value)el.value=c.pos||'';}
+    if(uidId){const el=document.getElementById(uidId); if(el)el.value=c.id||'';}
+  }
+}
+function switchRecvType(){
+  const rt=document.getElementById('objRecvType');
+  const box=document.getElementById('acObjRecv');
+  if(box)box.style.display='none';
+  const inp=document.getElementById('objRecvInput');
+  if(inp)inp.placeholder=(rt&&rt.value==='emp')?'Начните вводить ФИО сотрудника':'Начните вводить ФИО или должность';
+}
+function parsePerson(s){
+  s=String(s||'').trim(); if(!s)return null;
+  const m=s.match(/(\+?\d[\d\s\-()]{7,}\d)/);
+  const phone=m?m[0].trim():'';
+  const name=s.replace(m?m[0]:'','').replace(/[,\-–—;]+$/,'').trim();
+  return (name||phone)?{name,phone}:null;
+}
+function learnContactsFromDraft(D){
+  if(!D)return;
+  const objInfo=currentObjInfo();
+  [D.cs,D.cr].forEach(s=>{
+    const p=parsePerson(s);
+    if(!p)return;
+    const emp=(S.users||[]).find(u=>String(u.name||'').toLowerCase()===p.name.toLowerCase()||(normPh(u.phone)&&normPh(u.phone)===normPh(p.phone)));
+    if(emp)addContact({name:emp.name,phone:emp.phone,pos:emp.pos,uid:emp.id,type:'emp'});
+    else addContact({name:p.name,phone:p.phone,oid:objInfo.oid,objectName:objInfo.objectName,type:'other'});
+  });
+}
 
 function toast(t){const e=Q('ts');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
 function modal(h){Q('mc').innerHTML=h;Q('md').style.display='flex'}function closeM(){Q('md').style.display='none'}
@@ -75,9 +210,9 @@ const rcpt=(n,c,s)=>({name:'kvitanciya-'+n+'.txt',url:'data:text/plain;charset=u
 const inp=(n,l,v='',t='text',r=0)=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${r?'required':''}></label>`;
 function authV(){const r=X.at==='r';return`<div class="auth"><img class="lg" src="${LOGO}" alt="logiStroy"><p class="m" style="text-align:center;margin-top:0">Доставки для строительных компаний</p><div class="tabs"><button class="${r?'':'on'}" onclick="X.at='l';render()">Вход</button><button class="${r?'on':''}" onclick="X.at='r';render()">Регистрация компании</button></div>${r?`<form onsubmit="reg(event);return false">${inp('name','Название организации','','text',1)}<div class="f2">${inp('inn','ИНН (10 или 12 цифр)','','text',1)}${inp('kpp','КПП (если применимо)')}${inp('ogrn','ОГРН','','text',1)}${inp('phone','Контактный телефон','','tel',1)}</div>${inp('addr','Юридический адрес','','text',1)}${inp('email','Email','','email',1)}${inp('admin','ФИО администратора','','text',1)}${inp('pass','Пароль (не короче 6 символов)','','password',1)}<button class="bt" style="width:100%">Зарегистрироваться</button></form>`:`<form onsubmit="login(event);return false">${inp('email','Email','','email',1)}${inp('pass','Пароль','','password',1)}<button class="bt" style="width:100%">Войти</button></form>`}</div>`}
 async function api(m,u,b){const o={method:m,credentials:'same-origin'};if(m!=='GET'){o.headers={'Content-Type':'application/json'};o.body=JSON.stringify(b||{})}const r=await fetch('/api/'+u,o);let j={};try{j=await r.json()}catch(e){}if(r.status===401&&me){me=null;render()}if(!r.ok){const er=new Error(j.error||'Ошибка сервера');er.status=r.status;throw er}return j}
-function load(j){me=j.user;S={ver:1,session:me.id,v:j.v,companies:[j.company],users:j.team,objects:j.data.objects||[],deliveries:j.data.deliveries||[],dep:{[me.cid]:j.data.dep}}}
+function load(j){me=j.user;S={ver:1,session:me.id,v:j.v,companies:[j.company],users:j.team,objects:j.data.objects||[],deliveries:j.data.deliveries||[],contacts:j.data.contacts||[],dep:{[me.cid]:j.data.dep}}}
 async function refresh(){try{load(await api('GET','me'));render()}catch(e){}}
-let st=0;function save(){clearTimeout(st);st=setTimeout(async()=>{try{const r=await api('PUT','data',{objects:S.objects,deliveries:S.deliveries,dep:S.dep[me.cid],v:S.v});S.v=r.v;st=0}catch(e){st=0;toast(e.message);if(e.status===409)await refresh()}},400)}
+let st=0;function save(){clearTimeout(st);st=setTimeout(async()=>{try{const r=await api('PUT','data',{objects:S.objects,deliveries:S.deliveries,dep:S.dep[me.cid],v:S.v,contacts:S.contacts||[]});S.v=r.v;st=0}catch(e){st=0;toast(e.message);if(e.status===409)await refresh()}},400)}
 async function login(e){try{load(await api('POST','login',fv(e.target)));go('home')}catch(x){toast(x.message)}}
 async function reg(e){try{load(await api('POST','register',fv(e.target)));go('home')}catch(x){toast(x.message)}}
 async function logout(){try{await api('POST','logout')}catch(e){}me=null;X={};render()}
