@@ -182,6 +182,35 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
   }
   s.json(data);
 }));
+app.get('/api/delivery/balances', auth, W(async (q, s) => {
+  if (!process.env.APISHIP_TOKEN) {
+    return s.json({ balances: {}, raw: null, error: 'Нет APISHIP_TOKEN' });
+  }
+  const headers = {
+    'Authorization': process.env.APISHIP_TOKEN,
+    'Content-Type': 'application/json'
+  };
+  let raw = null, err = null, providersRaw = null;
+  try {
+    const resp = await fetch('https://api.apiship.ru/v1/provider-balances', { headers });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok) raw = data; else err = data;
+  } catch (e) { err = e.message; }
+  try {
+    const r2 = await fetch('https://api.apiship.ru/v1/lists/providers', { headers });
+    if (r2.ok) providersRaw = await r2.json();
+  } catch (e) {}
+  console.log('ApiShip balances RAW:', JSON.stringify(raw));
+  const balances = {};
+  const list = Array.isArray(raw) ? raw : ((raw && (raw.providers || raw.balances || raw.data)) || []);
+  for (const item of list) {
+    const k = String(item.providerKey || item.provider || '').toLowerCase();
+    const bal = item.balance ?? item.amount ?? item.value;
+    if (k.includes('yandex') || k.includes('yataxi')) balances.ya = Number(bal);
+    if (k.includes('dostavista')) balances.dv = Number(bal);
+  }
+  s.json({ balances, raw, providers: providersRaw, error: err });
+}));
 app.use('/api',(q,s)=>s.status(404).json({error:'Не найдено'}));
 app.get('/healthz',(q,s)=>s.send('ok'));
 app.get('/logo.png', (q, s) => s.sendFile(path.join(__dirname, '7726f1f6-f6d4-4e0c-be1b-2df5bb4d9138.png')));
