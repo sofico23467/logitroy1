@@ -321,10 +321,11 @@ async function orderVia(s){
       weight:D.weight||1,
      orderCost:(s==='ya'&&X.chosenTariff?X.chosenTariff.cost:(X.offers&&X.offers[s]&&X.offers[s].cost))||5000,
 tariffId:(s==='ya'&&X.chosenTariff)?X.chosenTariff.tariffId:undefined,
+     clientNumber:n,
       clientName:me.name,
       clientPhone:me.phone
     });
-    const d={id:uid(),cid:me.cid,num:res.number||res.clientNumber||n,date:new Date().toISOString(),...D,svc:s,cost:(s==='ya'&&X.chosenTariff?X.chosenTariff.cost:(X.offers&&X.offers[s]&&X.offers[s].cost))||0,uid:me.id,status:'Ожидает подтверждения',pay:'wait',receipt:null};
+   const d={id:uid(),cid:me.cid,num:res.number||res.clientNumber||n,apiOrderId:res.id||res.orderId||(res.order&&res.order.id)||null,date:new Date().toISOString(),...D,svc:s,cost:...,uid:me.id,status:'Ожидает подтверждения',pay:'wait',receipt:null};
     S.deliveries.push(d);
     charge(d);
     save();
