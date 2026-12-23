@@ -199,6 +199,7 @@ const payload = {
     phone: '+79990000000'
   },
    places: [place]
+    };
  console.log('ORDER COST:', orderCost);
 console.log('ORDER ITEMS:', JSON.stringify(items));
 console.log('ORDER COST OBJECT:', JSON.stringify(payload.cost));
