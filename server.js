@@ -154,21 +154,34 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
   }
   const { providerKey, from, to, weight, orderCost, clientName, clientPhone, tariffId, clientNumber } = q.body;
   const payload = {
-    providerKey: providerKey === 'ya' ? 'yataxi' : 'dostavista',
-tariffId: tariffId || undefined,
-    clientNumber: clientNumber || ('LS-' + Date.now()),
-    orderCost: Number(orderCost) || 5000,
-    weight: Math.max(100, (Number(weight) || 1) * 1000),
-    length: 30, width: 20, height: 20,
-    from: {
-      countryCode: 'RU', city: 'Москва', addressString: String(from || 'Москва'),
-      contactName: clientName || 'Менеджер', phone: clientPhone || '+79990000000'
-    },
-    to: {
-      countryCode: 'RU', city: 'Москва', addressString: String(to || 'Москва'),
-      contactName: 'Получатель', phone: '+79990000000'
-    }
-  };
+  providerKey: providerKey === 'ya' ? 'yataxi' : 'dostavista',
+  tariffId: tariffId || undefined,
+  clientNumber: clientNumber || ('LS-' + Date.now()),
+  weight: Math.max(100, (Number(weight) || 1) * 1000),
+  length: 30,
+  width: 20,
+  height: 20,
+  pickupType: 1,
+  deliveryType: 1,
+  cost: {
+    assessedCost: Number(orderCost) || 5000,
+    codCost: 0
+  },
+  from: {
+    countryCode: 'RU',
+    city: 'Москва',
+    addressString: String(from || 'Москва'),
+    contactName: clientName || 'Менеджер',
+    phone: clientPhone || '+79990000000'
+  },
+  to: {
+    countryCode: 'RU',
+    city: 'Москва',
+    addressString: String(to || 'Москва'),
+    contactName: 'Получатель',
+    phone: '+79990000000'
+  }
+};
 
   const resp = await fetch('https://api.apiship.ru/v1/orders', {
     method: 'POST',
