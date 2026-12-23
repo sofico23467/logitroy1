@@ -157,10 +157,9 @@ const items = [{
   description: 'Доставка',
   quantity: 1,
   assessedCost: Number(orderCost) || 5000,
-  cost: Number(orderCost) || 5000,
+  cost: 0,
   codCost: 0
 }];
-
 const place = {
   height: 20,
   length: 30,
@@ -199,10 +198,7 @@ const payload = {
     contactName: 'Получатель',
     phone: '+79990000000'
   },
-  orderPlaces: [place],
-  places: [place],
-  orderItems: items
-};
+   places: [place]
  console.log('ORDER COST:', orderCost);
 console.log('ORDER ITEMS:', JSON.stringify(items));
 console.log('ORDER COST OBJECT:', JSON.stringify(payload.cost));
