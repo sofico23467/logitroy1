@@ -253,11 +253,68 @@ dep(){const t=new Date(),dc=s=>{const x=dep()[s]||{bal:0,ops:[]},o=[...x.ops].so
 return`<div class="card"><h2 style="margin-top:0">${SV[s]}</h2><div class="big">${rub(x.bal)}</div>${x.extBal!==undefined?'<span class="pill g">Баланс из ApiShip</span>':'<span class="pill w">Внутренний учёт расходов</span>'}<p>Расходы за месяц: <b>${rub(sum(m,'sum'))}</b><br>Последнее пополнение: <b>${i.length?dt(i[0].date):'—'}</b>${x.syncedAt?'<br><small class="m">Обновлено: '+dt(x.syncedAt)+'</small>':''}</p><div class="row">${me.role==='acc'?'':`<button class="bt" onclick="topup('${s}')">Пополнить депозит</button>`}<button class="bt s" onclick="syncBalances(1)">Обновить баланс</button><button class="bt s" onclick="ops('${s}')">История операций</button><a class="bt s" target="_blank" rel="noopener" href="${s==='ya'?'https://dostavka.yandex.ru':'https://dostavista.ru'}">Перейти в ${s==='ya'?'Яндекс Доставку':'Достависту'} ↗</a></div></div>`};
 if(!X._balSynced){X._balSynced=1;setTimeout(()=>syncBalances(0),150);}
 return`<h1>Депозиты</h1>${warn()}<div class="grid">${dc('ya')}</div>`},
-team(){const c=co();return`<h1>Сотрудники и настройки</h1><div class="card"><h2 style="margin-top:0">Организация</h2><dl>${[['Название',c.name],['ИНН / КПП',c.inn+(c.kpp?' / '+c.kpp:'')],['ОГРН',c.ogrn],['Адрес',c.addr],['Телефон',c.phone],['Email',c.email]].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="row"><button class="bt s" onclick="orgForm()">Редактировать организацию</button></div><form class="row" onsubmit="setLow(event);return false"><label style="margin:0">Предупреждать о низком балансе депозита, ниже (₽)<input name="low" type="number" min="0" value="${c.low}"></label><button class="bt s">Сохранить порог</button></form></div><div class="hd"><h2>Сотрудники</h2><button class="bt" onclick="empForm()">＋ Добавить сотрудника</button></div><div class="tw"><table><tr><th>ФИО</th><th>Должность</th><th>Роль</th><th>Телефон</th><th>Объекты</th><th>Статус</th><th>Действия</th></tr>${team().map(u=>{const objs=u.objs==='all'?'Все':(Array.isArray(u.objs)?u.objs.map(id=>(S.objects.find(o=>o.id===id)||{}).name).filter(Boolean).map(esc).join(', ')||'—':'—');return`<tr class="cl" onclick="empForm('${u.id}')"><td>${esc(u.name)}<br><small class="m">${esc(u.email)}</small></td><td>${esc(u.pos)}</td><td>${RL[u.role]}</td><td>${esc(u.phone)}</td><td style="white-space:normal;max-width:260px">${objs}</td><td><span class="pill ${u.blocked?'r':'g'}">${u.blocked?'Заблокирован':'Активен'}</span></td><td onclick="event.stopPropagation()"><button class="bt s" onclick="empForm('${u.id}')">Изменить</button> ${u.id!==me.id?`<button class="bt s" onclick="blk('${u.id}')">${u.blocked?'Разблокировать':'Блокировать'}</button>`:''}</td></tr>`}).join('')}</table></div><div class="card"><h2 style="margin-top:0">Интеграции со службами доставки</h2><p>Сейчас: <span class="pill g">подключено</span>. <b>Яндекс Доставка (Go)</b> — расчёт стоимости и создание заказов идут в реальном времени через ApiShip.</p><p class="m">API-токен ApiShip хранится только на сервере Render, в браузер не передаётся.</p></div>`},
-const o0=S.objects.find(x=>x.id===((X.draft&&X.draft.oid)||X.oid))||os[0],f0=S.objects.find(x=>x.id===((X.draft&&X.draft.foid)||(X.pre&&X.pre.foid)))||os[0],D={oid:o0.id,to:o0.addr,cr:o0.recv+', '+o0.phone,foid:f0.id,from:f0.addr,cs:(f0.recv||'')+(f0.phone?', '+f0.phone:''),places:1,...X.pre,...X.draft},O=X.offers,tx=(n,l,r)=>`<label>${l}<input name="${n}" value="${esc(D[n])}" ${r?'required':''}></label>`;if(!D.from){D.from=f0.addr;D.cs=(f0.recv||'')+(f0.phone?', '+f0.phone:'')}
- const ofYa=()=>{const list=(O&&O.ya)||[];if(!list.length)return'';return `<div class="card"><h3>Яндекс Доставка</h3>${list.map((t,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--b);padding:8px 0"><div><b>${esc(t.name)}</b><br><small class="m">${t.days} дн.</small></div><div style="text-align:right"><b>${rub(t.cost)}</b><br><button class="bt s" onclick="orderViaYa(${i})">Заказать</button></div></div>`).join('')}</div>`};
- return`<button class="ln" onclick="go('del')">← К доставкам</button><h1>Новая доставка</h1><form id="of" onsubmit="calcO(event);return false"><label>Строительный объект<select name="oid" onchange="chObj(this.value)">${os.map(o=>`<option value="${o.id}" ${o.id===D.oid?'selected':''}>${esc(o.name)}</option>`).join('')}</select></label><div class="f2"><label>Адрес отправления<select name="foid" onchange="chFromObj(this.value)">${os.map(o=>`<option value="${o.id}" ${o.id===D.foid?'selected':''}>${esc(o.name)} — ${esc(o.addr)}</option>`).join('')}</select><input type="hidden" name="from" value="${esc(D.from)}"></label>${tx('to','Адрес назначения',1)}${tx('cs','Контакт отправителя')}${tx('cr','Контакт получателя')}${tx('weight','Вес груза, кг',1)}${tx('dims','Габариты груза')}${tx('places','Количество мест')}<label>Желаемая дата и время<input type="datetime-local" name="when" value="${esc(D.when||'')}"></label></div>${tx('what','Что необходимо доставить',1)}${tx('note','Комментарий курьеру')}<button class="bt big">Рассчитать стоимость</button></form>${O?`<div>${ofYa()}</div><p class="m"><small>Заказ считается оформленным только после подтверждения службы.</small></p>`:''}`}
-};
+team(){
+  const c=co();
+  const rows=team().map(u=>{
+    let objs='—';
+    if(u.objs==='all') objs='Все';
+    else if(Array.isArray(u.objs)){
+      objs=u.objs.map(id=>{
+        const o=S.objects.find(x=>x.id===id);
+        return o?o.name:'';
+      }).filter(Boolean).join(', ')||'—';
+    }
+    return `<tr class="cl" onclick="empForm('${u.id}')">
+      <td>${esc(u.name)}<br><small class="m">${esc(u.email)}</small></td>
+      <td>${esc(u.pos)}</td>
+      <td>${RL[u.role]}</td>
+      <td>${esc(u.phone)}</td>
+      <td style="white-space:normal;max-width:260px">${objs}</td>
+      <td><span class="pill ${u.blocked?'r':'g'}">${u.blocked?'Заблокирован':'Активен'}</span></td>
+      <td onclick="event.stopPropagation()"><button class="bt s" onclick="empForm('${u.id}')">Изменить</button>${u.id!==me.id?`<button class="bt s" onclick="blk('${u.id}')">${u.blocked?'Разблокировать':'Блокировать'}</button>`:''}</td>
+    </tr>`;
+  }).join('');
+  return `<h1>Сотрудники и настройки</h1>
+  <div class="card"><h2 style="margin-top:0">Организация</h2>
+  <dl>${[['Название',c.name],['ИНН / КПП',c.inn+(c.kpp?' / '+c.kpp:'')],['ОГРН',c.ogrn],['Адрес',c.addr],['Телефон',c.phone],['Email',c.email]].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+  <div class="row"><button class="bt s" onclick="orgForm()">Редактировать организацию</button></div>
+  <form class="row" onsubmit="setLow(event);return false"><label style="margin:0">Предупреждать о низком балансе депозита, ниже (₽)<input name="low" type="number" min="0" value="${c.low}"></label><button class="bt s">Сохранить порог</button></form></div>
+  <div class="hd"><h2>Сотрудники</h2><button class="bt" onclick="empForm()">＋ Добавить сотрудника</button></div>
+  <div class="tw"><table><tr><th>ФИО</th><th>Должность</th><th>Роль</th><th>Телефон</th><th>Объекты</th><th>Статус</th><th>Действия</th></tr>${rows}</table></div>
+  <div class="card"><h2 style="margin-top:0">Интеграции со службами доставки</h2><p>Сейчас: <span class="pill g">подключено</span>. <b>Яндекс Доставка (Go)</b> — расчёт и заказ идут через ApiShip.</p><p class="m">API-токен ApiShip хранится только на сервере Render, в браузер не передаётся.</p></div>`;
+},
+order(){
+  const os=myObj();
+  if(!os.length)return '<h1>Новая доставка</h1><p>Нет доступных объектов. Попросите администратора добавить объект.</p>';
+  const o0=S.objects.find(x=>x.id===((X.draft&&X.draft.oid)||X.oid))||os[0];
+  const f0=S.objects.find(x=>x.id===((X.draft&&X.draft.foid)||(X.pre&&X.pre.foid)))||os[0];
+  const D={oid:o0.id,to:o0.addr,cr:o0.recv+', '+o0.phone,foid:f0.id,from:f0.addr,cs:(f0.recv||'')+(f0.phone?', '+f0.phone:''),places:1,...X.pre,...X.draft};
+  const O=X.offers;
+  const tx=(n,l,r)=>`<label>${l}<input name="${n}" value="${esc(D[n])}" ${r?'required':''}></label>`;
+  const ofYa=()=>{
+    const list=(O&&O.ya)||[];
+    if(!list.length)return '';
+    return `<div class="card"><h3>Яндекс Доставка</h3>${list.map((t,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--b);padding:8px 0"><div><b>${esc(t.name)}</b><br><small class="m">${t.days} дн.</small></div><div style="text-align:right"><b>${rub(t.cost)}</b><br><button class="bt s" onclick="orderViaYa(${i})">Заказать</button></div></div>`).join('')}</div>`;
+  };
+  return `<button class="ln" onclick="go('del')">← К доставкам</button><h1>Новая доставка</h1>
+  <form id="of" onsubmit="calcO(event);return false">
+    <label>Строительный объект<select name="oid" onchange="chObj(this.value)">${os.map(o=>`<option value="${o.id}" ${o.id===D.oid?'selected':''}>${esc(o.name)}</option>`).join('')}</select></label>
+    <div class="f2">
+      <label>Адрес отправления<select name="foid" onchange="chFromObj(this.value)">${os.map(o=>`<option value="${o.id}" ${o.id===D.foid?'selected':''}>${esc(o.name)} — ${esc(o.addr)}</option>`).join('')}</select><input type="hidden" name="from" value="${esc(D.from)}"></label>
+      ${tx('to','Адрес назначения',1)}
+      ${tx('cs','Контакт отправителя')}
+      ${tx('cr','Контакт получателя')}
+      ${tx('weight','Вес груза, кг',1)}
+      ${tx('dims','Габариты груза')}
+      ${tx('places','Количество мест')}
+      <label>Желаемая дата и время<input type="datetime-local" name="when" value="${esc(D.when||'')}"></label>
+    </div>
+    ${tx('what','Что необходимо доставить',1)}
+    ${tx('note','Комментарий курьеру')}
+    <button class="bt big">Рассчитать стоимость</button>
+  </form>
+  ${O?`<div>${ofYa()}</div><p class="m"><small>Заказ считается оформленным только после подтверждения службы.</small></p>`:''}`;
+}
 
 /* ---------- objects ---------- */
 function objCard(){const o=S.objects.find(x=>x.id===X.oid),f=F.oh=F.oh||{};
