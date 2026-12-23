@@ -157,7 +157,8 @@ const items = [{
   description: 'Доставка',
   quantity: 1,
   assessedCost: Number(orderCost) || 5000,
-  cost: Number(orderCost) || 5000
+  cost: Number(orderCost) || 5000,
+  codCost: 0
 }];
 
 const place = {
