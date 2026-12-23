@@ -153,7 +153,7 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
     return s.status(400).json({ error: 'Не задан APISHIP_TOKEN в Render' });
   }
   const { providerKey, from, to, weight, orderCost, clientName, clientPhone, tariffId, clientNumber } = q.body;
-  const payload = {
+const payload = {
   providerKey: providerKey === 'ya' ? 'yataxi' : 'dostavista',
   tariffId: tariffId || undefined,
   clientNumber: clientNumber || ('LS-' + Date.now()),
@@ -167,14 +167,15 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
     assessedCost: Number(orderCost) || 5000,
     codCost: 0
   },
-  from: {
+  sender: {
     countryCode: 'RU',
     city: 'Москва',
     addressString: String(from || 'Москва'),
     contactName: clientName || 'Менеджер',
-    phone: clientPhone || '+79990000000'
+    phone: clientPhone || '+79990000000',
+    companyName: 'Арт-Миди'
   },
-  to: {
+  recipient: {
     countryCode: 'RU',
     city: 'Москва',
     addressString: String(to || 'Москва'),
