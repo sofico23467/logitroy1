@@ -153,6 +153,22 @@ app.post('/api/delivery/order', auth, W(async (q, s) => {
     return s.status(400).json({ error: 'Не задан APISHIP_TOKEN в Render' });
   }
   const { providerKey, from, to, weight, orderCost, clientName, clientPhone, tariffId, clientNumber } = q.body;
+const items = [{
+  description: 'Доставка',
+  quantity: 1,
+  assessedCost: Number(orderCost) || 5000,
+  cost: Number(orderCost) || 5000
+}];
+
+const place = {
+  height: 20,
+  length: 30,
+  width: 20,
+  weight: Math.max(100, (Number(weight) || 1) * 1000),
+  items: items,
+  orderItems: items
+};
+
 const payload = {
   providerKey: providerKey === 'ya' ? 'yataxi' : 'dostavista',
   tariffId: tariffId || undefined,
@@ -181,7 +197,10 @@ const payload = {
     addressString: String(to || 'Москва'),
     contactName: 'Получатель',
     phone: '+79990000000'
-  }
+  },
+  orderPlaces: [place],
+  places: [place],
+  orderItems: items
 };
 
   const resp = await fetch('https://api.apiship.ru/v1/orders', {
