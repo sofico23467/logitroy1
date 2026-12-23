@@ -33,11 +33,28 @@ app.put('/api/data',auth,W(async(q,s)=>{const{objects,deliveries,dep,v,contacts}
 const data={objects:objects.map(o=>({...o,cid:u.cid})),deliveries:deliveries.map(d=>({...d,cid:u.cid})),dep,contacts:Array.isArray(contacts)?contacts.slice(0,500):[]};
  const r=await Qr('update docs set data=$2,version=version+1 where cid=$1 and version=$3 returning version',[u.cid,JSON.stringify(data),v]);
  if(!r.rows.length)return s.status(409).json({error:'Данные изменил другой пользователь. Страница обновлена.'});s.json({v:r.rows[0].version})}));
-app.put('/api/company',auth,adm,W(async(q,s)=>{const l=Math.max(0,parseInt(q.body.low,10)||0);await Qr('update companies set low=$2 where id=$1',[q.u.cid,l]);s.json({ok:1})}));
+app.put('/api/company',auth,adm,W(async(q,s)=>{
+  const b=q.body;
+  const l=Math.max(0,parseInt(b.low,10)||0);
+  await Qr('update companies set low=$2,name=coalesce($3,name),inn=coalesce($4,inn),kpp=coalesce($5,kpp),ogrn=coalesce($6,ogrn),addr=coalesce($7,addr),phone=coalesce($8,phone),email=coalesce($9,email) where id=$1',[q.u.cid,l,b.name||null,b.inn||null,b.kpp||null,b.ogrn||null,b.addr||null,b.phone||null,b.email||null]);
+  s.json({ok:1});
+}));
 app.post('/api/users',auth,adm,W(async(q,s)=>{const b=q.body,e=String(b.email||'').trim().toLowerCase();if(!b.name||!e||String(b.pass||'').length<6||!ROLES.includes(b.role))return s.status(400).json({error:'Проверьте поля формы'});
  if((await Qr('select 1 from users where email=$1',[e])).rows.length)return s.status(409).json({error:'Этот email уже занят'});
  await Qr('insert into users(id,cid,name,phone,email,pos,role,objs,pass_hash) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',[crypto.randomUUID(),q.u.cid,b.name,b.phone||'',e,b.pos||'',b.role,JSON.stringify(b.objs||[]),await bcrypt.hash(b.pass,10)]);s.json({ok:1})}));
-app.put('/api/users/:id',auth,adm,W(async(q,s)=>{const b=q.body,id=q.params.id,e=b.email?String(b.email).trim().toLowerCase():null;
+app.put('/api/users/:id',auth,adm,W(async(q,s)=>{
+  const b=q.body,id=q.params.id,e=b.email?String(b.email).trim().toLowerCase():null;
+  if(id===q.u.id&&(b.blocked||(b.role&&b.role!=='admin')))return s.status(400).json({error:'Нельзя заблокировать или понизить самого себя'});
+  if(b.role&&!ROLES.includes(b.role))return s.status(400).json({error:'Неверная роль'});
+  if(e&&(await Qr('select 1 from users where email=$1 and id<>$2',[e,id])).rows.length)return s.status(409).json({error:'Этот email уже занят'});
+  let passHash=null;
+  if(b.pass){
+    if(String(b.pass).length<6)return s.status(400).json({error:'Пароль короче 6 символов'});
+    passHash=await bcrypt.hash(String(b.pass),10);
+  }
+  await Qr('update users set name=coalesce($3,name),phone=coalesce($4,phone),email=coalesce($5,email),pos=coalesce($6,pos),role=coalesce($7,role),objs=coalesce($8::jsonb,objs),pass_hash=coalesce($9,pass_hash) where id=$1 and cid=$2',[id,q.u.cid,b.name||null,b.phone||null,e,b.pos||null,b.role||null,b.objs?JSON.stringify(b.objs):null,passHash]);
+  s.json({ok:1});
+}));
  if(id===q.u.id&&(b.blocked||(b.role&&b.role!=='admin')))return s.status(400).json({error:'Нельзя заблокировать или понизить самого себя'});if(b.role&&!ROLES.includes(b.role))return s.status(400).json({error:'Неверная роль'});
  if(e&&(await Qr('select 1 from users where email=$1 and id<>$2',[e,id])).rows.length)return s.status(409).json({error:'Этот email уже занят'});
  await Qr('update users set name=coalesce($3,name),phone=coalesce($4,phone),email=coalesce($5,email),pos=coalesce($6,pos),role=coalesce($7,role),objs=coalesce($8::jsonb,objs),blocked=coalesce($9,blocked) where id=$1 and cid=$2',[id,q.u.cid,b.name??null,b.phone??null,e,b.pos??null,b.role??null,b.objs===undefined?null:JSON.stringify(b.objs),b.blocked===undefined?null:!!b.blocked]);s.json({ok:1})}));
