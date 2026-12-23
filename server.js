@@ -55,9 +55,7 @@ app.put('/api/users/:id',auth,adm,W(async(q,s)=>{
   await Qr('update users set name=coalesce($3,name),phone=coalesce($4,phone),email=coalesce($5,email),pos=coalesce($6,pos),role=coalesce($7,role),objs=coalesce($8::jsonb,objs),pass_hash=coalesce($9,pass_hash) where id=$1 and cid=$2',[id,q.u.cid,b.name||null,b.phone||null,e,b.pos||null,b.role||null,b.objs?JSON.stringify(b.objs):null,passHash]);
   s.json({ok:1});
 }));
- if(id===q.u.id&&(b.blocked||(b.role&&b.role!=='admin')))return s.status(400).json({error:'Нельзя заблокировать или понизить самого себя'});if(b.role&&!ROLES.includes(b.role))return s.status(400).json({error:'Неверная роль'});
- if(e&&(await Qr('select 1 from users where email=$1 and id<>$2',[e,id])).rows.length)return s.status(409).json({error:'Этот email уже занят'});
- await Qr('update users set name=coalesce($3,name),phone=coalesce($4,phone),email=coalesce($5,email),pos=coalesce($6,pos),role=coalesce($7,role),objs=coalesce($8::jsonb,objs),blocked=coalesce($9,blocked) where id=$1 and cid=$2',[id,q.u.cid,b.name??null,b.phone??null,e,b.pos??null,b.role??null,b.objs===undefined?null:JSON.stringify(b.objs),b.blocked===undefined?null:!!b.blocked]);s.json({ok:1})}));
+
 // --- ApiShip: статус, расчёт и заказ ---
 app.get('/api/integration/status', auth, (q, s) => {
   s.json({
