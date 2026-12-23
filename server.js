@@ -203,6 +203,10 @@ const payload = {
   places: [place],
   orderItems: items
 };
+ console.log('ORDER COST:', orderCost);
+console.log('ORDER ITEMS:', JSON.stringify(items));
+console.log('ORDER COST OBJECT:', JSON.stringify(payload.cost));
+console.log('FULL PAYLOAD:', JSON.stringify(payload));
 
   const resp = await fetch('https://api.apiship.ru/v1/orders', {
     method: 'POST',
